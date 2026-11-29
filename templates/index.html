@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SlaytFix · PowerPoint'i bozmadan PDF'e çevir</title>
+<style>
+  :root {
+    --bg: #f4f1ec; --card: #fff; --ink: #1d1b19; --muted: #6f6a63;
+    --accent: #2f5d50; --accent-soft: #e4eee9; --line: #e3ddd4; --err: #b3261e;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; display: grid; place-items: center;
+    background: var(--bg); color: var(--ink);
+    font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    padding: 24px;
+  }
+  main { width: 100%; max-width: 520px; }
+  h1 { font-size: 30px; margin: 0 0 6px; letter-spacing: -0.02em; }
+  h1 span { color: var(--accent); }
+  .sub { color: var(--muted); margin: 0 0 24px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 22px; }
+  .drop {
+    display: block; border: 2px dashed var(--line); border-radius: 14px;
+    padding: 34px 16px; text-align: center; cursor: pointer; transition: .15s;
+  }
+  .drop:hover, .drop.over { border-color: var(--accent); background: var(--accent-soft); }
+  .drop strong { display: block; font-size: 17px; }
+  .drop small { color: var(--muted); }
+  .drop input { display: none; }
+  .file { margin-top: 12px; font-weight: 600; word-break: break-all; }
+  .opt { display: flex; gap: 10px; align-items: flex-start; margin: 18px 0; cursor: pointer; }
+  .opt input { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--accent); }
+  .opt small { display: block; color: var(--muted); }
+  button {
+    width: 100%; padding: 15px; border: 0; border-radius: 12px; font-size: 17px; font-weight: 600;
+    background: var(--accent); color: #fff; cursor: pointer;
+  }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .status { margin-top: 14px; min-height: 24px; text-align: center; color: var(--muted); }
+  .status.err { color: var(--err); }
+  .spin {
+    display: inline-block; width: 15px; height: 15px; margin-right: 8px; vertical-align: -2px;
+    border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%;
+    animation: r .8s linear infinite;
+  }
+  @keyframes r { to { transform: rotate(360deg); } }
+  .done { display: none; margin-top: 14px; }
+  .done a {
+    display: block; text-align: center; padding: 14px; border-radius: 12px;
+    background: var(--accent-soft); color: var(--accent); font-weight: 600; text-decoration: none;
+  }
+  .how { margin-top: 22px; color: var(--muted); font-size: 14px; }
+  .how b { color: var(--ink); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Slayt<span>Fix</span></h1>
+  <p class="sub">PowerPoint sunumunu, iPad'de üstüne not alabileceğin düzgün bir PDF'e çevirir.</p>
+
+  <div class="card">
+    <label class="drop" id="drop">
+      <strong>Sunumu seç ya da buraya sürükle</strong>
+      <small>.pptx · .ppt — en fazla 100 MB</small>
+      <input type="file" id="file" accept=".pptx,.ppt,.ppsx,.pps,.odp">
+      <div class="file" id="fname"></div>
+    </label>
+
+    <label class="opt">
+      <input type="checkbox" id="split" checked>
+      <span>Animasyonları ayrı sayfalara böl
+        <small>Tıklayınca gelen fotoğraflar yazıların üstüne binmez, her adım ayrı sayfa olur.</small>
+      </span>
+    </label>
+
+    <button id="go" disabled>PDF'e çevir</button>
+    <div class="status" id="status"></div>
+    <div class="done" id="done"><a id="dl" href="#">PDF'i indir</a></div>
+  </div>
+
+  <p class="how"><b>Nasıl çalışıyor?</b> Sunumdaki animasyon sırası okunur; tıklamayla gelen ve kaybolan
+    her şey ayrı sayfaya yerleştirilir. Fontlar PDF'in içine gömüldüğü için iPad'de yazılar kaymaz.
+    Dosyan dönüştürmeden hemen sonra sunucudan silinir.</p>
+</main>
+
+<script>
+  const input = document.getElementById('file');
+  const drop = document.getElementById('drop');
+  const go = document.getElementById('go');
+  const status = document.getElementById('status');
+  const done = document.getElementById('done');
+  const dl = document.getElementById('dl');
+  let file = null, lastUrl = null;
+
+  function pick(f) {
+    if (!f) return;
+    file = f;
+    document.getElementById('fname').textContent = f.name;
+    go.disabled = false;
+    done.style.display = 'none';
+    setStatus('');
+  }
+  function setStatus(html, err) {
+    status.innerHTML = html;
+    status.className = 'status' + (err ? ' err' : '');
+  }
+
+  input.addEventListener('change', () => pick(input.files[0]));
+  ['dragenter', 'dragover'].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.remove('over'); }));
+  drop.addEventListener('drop', ev => pick(ev.dataTransfer.files[0]));
+
+  go.addEventListener('click', async () => {
+    if (!file) return;
+    go.disabled = true;
+    done.style.display = 'none';
+    setStatus('<span class="spin"></span>Dönüştürülüyor… büyük sunumlarda 1 dakika sürebilir');
+
+    const fd = new FormData();
+    fd.append('file', file);
+    fd.append('split', document.getElementById('split').checked ? '1' : '0');
+
+    try {
+      const res = await fetch('/convert', { method: 'POST', body: fd });
+      if (!res.ok) {
+        let msg = 'Bir hata oluştu.';
+        try { msg = (await res.json()).error || msg; } catch (_) {}
+        throw new Error(msg);
+      }
+      const blob = await res.blob();
+      const added = parseInt(res.headers.get('X-Added-Pages') || '0', 10);
+      if (lastUrl) URL.revokeObjectURL(lastUrl);
+      lastUrl = URL.createObjectURL(blob);
+      dl.href = lastUrl;
+      dl.download = file.name.replace(/\.[^.]+$/, '') + '.pdf';
+      done.style.display = 'block';
+      setStatus(added > 0 ? `Hazır ✓ Animasyonlar için ${added} ek sayfa oluşturuldu.` : 'Hazır ✓');
+    } catch (e) {
+      setStatus(e.message, true);
+    } finally {
+      go.disabled = false;
+    }
+  });
+</script>
+</body>
+</html>
