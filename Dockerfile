@@ -1,11 +1,11 @@
-FROM python:3.12-slim
+FROM python:3.12-slim-bookworm
 
 # LibreOffice + PowerPoint fontlariyla birebir ayni olculere sahip fontlar
 # (Carlito = Calibri, Caladea = Cambria, Liberation = Arial/Times New Roman)
 RUN apt-get update && apt-get install -y --no-install-recommends \
         libreoffice-impress \
         fonts-crosextra-carlito fonts-crosextra-caladea \
-        fonts-liberation fonts-liberation2 fonts-dejavu fonts-noto-core \
+        fonts-liberation fonts-dejavu fonts-noto-core \
     && rm -rf /var/lib/apt/lists/* \
     && fc-cache -f
 
